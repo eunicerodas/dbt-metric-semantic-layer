@@ -1,0 +1,2825 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Métricas dbt - Semantic Layer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #000000;
+            color: #ffffff;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #1a1a1a 0%, #000000 100%);
+            padding: 30px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border: 1px solid #333;
+        }
+        
+        h1 {
+            color: #FF6B6B;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+        
+        .subtitle {
+            color: #888;
+            font-size: 1.1em;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #333;
+        }
+        
+        .tab {
+            padding: 15px 30px;
+            background: transparent;
+            border: none;
+            color: #888;
+            font-size: 1em;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .tab:hover {
+            color: #4A90E2;
+        }
+        
+        .tab.active {
+            color: #FF6B6B;
+            border-bottom-color: #FF6B6B;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .search-container {
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 30px;
+            border: 1px solid #333;
+        }
+        
+        .search-box {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 16px;
+            background: #000;
+            border: 2px solid #4A90E2;
+            border-radius: 6px;
+            color: #fff;
+            transition: all 0.3s ease;
+        }
+        
+        .search-box:focus {
+            outline: none;
+            border-color: #FF6B6B;
+            box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.2);
+        }
+        
+        .search-box::placeholder {
+            color: #666;
+        }
+        
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .stat-card {
+            background: #1a1a1a;
+            padding: 15px 20px;
+            border-radius: 6px;
+            border: 1px solid #333;
+            flex: 1;
+            min-width: 150px;
+        }
+        
+        .stat-value {
+            color: #4A90E2;
+            font-size: 2em;
+            font-weight: bold;
+        }
+        
+        .stat-label {
+            color: #888;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+        
+        /* Summary Table Styles */
+        .summary-table-container {
+            background: #1a1a1a;
+            border-radius: 8px;
+            border: 1px solid #333;
+            overflow-x: auto;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        thead {
+            background: #000;
+        }
+        
+        th {
+            padding: 15px;
+            text-align: left;
+            color: #FF6B6B;
+            font-weight: 600;
+            border-bottom: 2px solid #333;
+            position: sticky;
+            top: 0;
+            background: #000;
+        }
+        
+        td {
+            padding: 15px;
+            border-bottom: 1px solid #333;
+            color: #ccc;
+        }
+        
+        tr:hover {
+            background: #2a2a2a;
+        }
+        
+        .metric-name-cell {
+            color: #4A90E2;
+            font-weight: 600;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .description-cell {
+            color: #aaa;
+            max-width: 600px;
+        }
+        
+        /* Detail Grid Styles */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+            gap: 20px;
+        }
+        
+        .metric-card {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 25px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .metric-card:hover {
+            border-color: #4A90E2;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(74, 144, 226, 0.2);
+        }
+        
+        .metric-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+        
+        .metric-name {
+            color: #4A90E2;
+            font-size: 1.3em;
+            font-weight: 600;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
+        }
+        
+        .metric-domain {
+            background: #FF6B6B;
+            color: #000;
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 150px;
+            flex-shrink: 0;
+        }
+        
+        .metric-description {
+            color: #ccc;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+        
+        .metric-section {
+            margin-bottom: 15px;
+        }
+        
+        .section-title {
+            color: #FF6B6B;
+            font-size: 0.9em;
+            font-weight: 600;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+            letter-spacing: 0.5px;
+        }
+        
+        .section-content {
+            color: #aaa;
+            font-size: 0.9em;
+            background: #000;
+            padding: 10px;
+            border-radius: 4px;
+            border-left: 3px solid #4A90E2;
+        }
+        
+        .section-content.empty {
+            color: #666;
+            font-style: italic;
+        }
+        
+        .dimension-tag {
+            display: inline-block;
+            background: #2a2a2a;
+            color: #4A90E2;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            margin: 3px 3px 3px 0;
+            border: 1px solid #4A90E2;
+        }
+        
+        .filter-item {
+            background: #2a2a2a;
+            padding: 8px;
+            border-radius: 4px;
+            margin-bottom: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            border-left: 3px solid #FF6B6B;
+            word-break: break-word;
+        }
+        
+        .uses-metrics-badge {
+            display: inline-block;
+            background: #2a2a2a;
+            color: #FF6B6B;
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.85em;
+            margin: 3px 3px 3px 0;
+            border: 1px solid #FF6B6B;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: #666;
+        }
+        
+        .no-results h2 {
+            color: #FF6B6B;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Métricas dbt</h1>
+            <p class="subtitle">Semantic Layer - Catálogo de Métricas</p>
+        </header>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('summary')">Summary de Metrics</button>
+            <button class="tab" onclick="switchTab('detail')">Detalle de Metrics</button>
+        </div>
+        
+        <div class="search-container">
+            <input type="text" 
+                   class="search-box" 
+                   id="searchInput" 
+                   placeholder="🔍 Buscar por nombre o descripción de métrica...">
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" id="totalMetrics">0</div>
+                    <div class="stat-label">Total Métricas</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-value" id="totalSemanticModels">0</div>
+                    <div class="stat-label">Semantic Models</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Summary Tab -->
+        <div id="summaryTab" class="tab-content active">
+            <div class="summary-table-container">
+                <table id="summaryTable">
+                    <thead>
+                        <tr>
+                            <th>Nombre de Métrica</th>
+                            <th>Descripción</th>
+                        </tr>
+                    </thead>
+                    <tbody id="summaryTableBody">
+
+                        <tr data-name="count_triggers_with_orders" data-description="triggers that resulted in orders">
+                            <td class="metric-name-cell">count_triggers_with_orders</td>
+                            <td class="description-cell">Triggers that resulted in orders.</td>
+                        </tr>
+
+                        <tr data-name="total_order_value_from_notifications" data-description="sum of order value from outcomes linked to notifications through triggers, filtered to prioritized order-type outcomes.
+">
+                            <td class="metric-name-cell">total_order_value_from_notifications</td>
+                            <td class="description-cell">Sum of order value from outcomes linked to notifications through triggers, filtered to prioritized order-type outcomes.</td>
+                        </tr>
+
+                        <tr data-name="cumulative_total_stores" data-description="cumulative count of stores over time">
+                            <td class="metric-name-cell">cumulative_total_stores</td>
+                            <td class="description-cell">Cumulative count of stores over time.</td>
+                        </tr>
+
+                        <tr data-name="count_distinct_stores_registered" data-description="count of distinct stores registered">
+                            <td class="metric-name-cell">count_distinct_stores_registered</td>
+                            <td class="description-cell">Count of distinct stores registered.</td>
+                        </tr>
+
+                        <tr data-name="count_distinct_stores_registered_yalo_force" data-description="count of distinct stores registered by yalo force">
+                            <td class="metric-name-cell">count_distinct_stores_registered_yalo_force</td>
+                            <td class="description-cell">Count of distinct stores registered by yalo force.</td>
+                        </tr>
+
+                        <tr data-name="count_delivered_notifications" data-description="total delivered notifications">
+                            <td class="metric-name-cell">count_delivered_notifications</td>
+                            <td class="description-cell">Total Delivered Notifications.</td>
+                        </tr>
+
+                        <tr data-name="count_responded_notifications" data-description="total responded notifications">
+                            <td class="metric-name-cell">count_responded_notifications</td>
+                            <td class="description-cell">Total Responded Notifications.</td>
+                        </tr>
+
+                        <tr data-name="count_total_notifications" data-description="total notifications">
+                            <td class="metric-name-cell">count_total_notifications</td>
+                            <td class="description-cell">Total Notifications.</td>
+                        </tr>
+
+                        <tr data-name="count_error_notifications" data-description="total error notifications ">
+                            <td class="metric-name-cell">count_error_notifications</td>
+                            <td class="description-cell">Total Error Notifications .</td>
+                        </tr>
+
+                        <tr data-name="notification_delivery_rate" data-description="percentage of notifications successfully delivered to users.">
+                            <td class="metric-name-cell">notification_delivery_rate</td>
+                            <td class="description-cell">Percentage of notifications successfully delivered to users.</td>
+                        </tr>
+
+                        <tr data-name="notification_response_rate" data-description="percentage of notifications that received a user response within 24 hours after delivery.">
+                            <td class="metric-name-cell">notification_response_rate</td>
+                            <td class="description-cell">Percentage of notifications that received a user response within 24 hours after delivery.</td>
+                        </tr>
+
+                        <tr data-name="notification_error_rate" data-description="percentage of notifications that resulted in an error during creation or sending.">
+                            <td class="metric-name-cell">notification_error_rate</td>
+                            <td class="description-cell">Percentage of notifications that resulted in an error during creation or sending.</td>
+                        </tr>
+
+                        <tr data-name="converted_notifications" data-description="percentage of triggers that resulted in priority order outcomes">
+                            <td class="metric-name-cell">converted_notifications</td>
+                            <td class="description-cell">Percentage of triggers that resulted in priority order outcomes.</td>
+                        </tr>
+
+                        <tr data-name="count_stores_impacted_by_campaign" data-description="distinct count of stores that were impacted by campaigns or notifications.
+">
+                            <td class="metric-name-cell">count_stores_impacted_by_campaign</td>
+                            <td class="description-cell">Distinct count of stores that were impacted by campaigns or notifications.</td>
+                        </tr>
+
+                        <tr data-name="count_stores_responsive_to_campaign" data-description="distinct count of stores that responded to campaigns or notifications.
+">
+                            <td class="metric-name-cell">count_stores_responsive_to_campaign</td>
+                            <td class="description-cell">Distinct count of stores that responded to campaigns or notifications.</td>
+                        </tr>
+
+                        <tr data-name="count_stores_irra_good_recency" data-description="distinct count of stores that have good recency based on irra playbook. a store have good recency means the last marketing notification received were within 7 days.
+">
+                            <td class="metric-name-cell">count_stores_irra_good_recency</td>
+                            <td class="description-cell">Distinct count of stores that have good recency based on IRRA playbook.</td>
+                        </tr>
+
+                        <tr data-name="count_stores_irra_neutral_recency" data-description="distinct count of stores that have neutral recency based on irra playbook. a store has neutral recency means the last marketing notification was received between 8 and 14 days ago.
+">
+                            <td class="metric-name-cell">count_stores_irra_neutral_recency</td>
+                            <td class="description-cell">Distinct count of stores that have neutral recency based on IRRA playbook.</td>
+                        </tr>
+
+                        <tr data-name="count_stores_irra_bad_recency" data-description="distinct count of stores that have bad recency based on irra playbook. a store have bad recency means the last marketing notification received were more than 14 days ago.
+">
+                            <td class="metric-name-cell">count_stores_irra_bad_recency</td>
+                            <td class="description-cell">Distinct count of stores that have bad recency based on IRRA playbook.</td>
+                        </tr>
+
+                        <tr data-name="sales_agent_store_count" data-description="total number of unique stores that have open sessions in the flowbuilder dataset. unit: count of unique stores. synonyms: &quot;unique stores&quot;, &quot;store base&quot;, &quot;active stores&quot;,
+          &quot;tiendas únicas&quot;, &quot;total de tiendas&quot;.
+granularity: store_id, bot_id. example: if 850 distinct store_id values appear in the data for a given month,
+         the sales_agent_store_count is 850.
+">
+                            <td class="metric-name-cell">sales_agent_store_count</td>
+                            <td class="description-cell">Total number of unique stores that have open sessions in the flowbuilder dataset.</td>
+                        </tr>
+
+                        <tr data-name="exposed_sales_agent_store_count" data-description="total number of unique stores that were exposed to the sales agent feature. counts distinct store_id values for which the sales agent was enabled or shown  to the store at least once (audience_agent = &#39;exposed&#39;). unit: count of unique stores. synonyms: &quot;exposed stores&quot;, &quot;stores with sales agent enabled&quot;,
+          &quot;tiendas expuestas&quot;, &quot;tiendas con agente habilitado&quot;.
+granularity: store_id. example: if 850 stores exist in total and 600 have the sales agent exposed,
+         exposed_sales_agent_store_count = 600.
+">
+                            <td class="metric-name-cell">exposed_sales_agent_store_count</td>
+                            <td class="description-cell">Total number of unique stores that were exposed to the Sales Agent feature.</td>
+                        </tr>
+
+                        <tr data-name="interacted_sales_agent_store_count" data-description="total number of unique stores that actively interacted with the sales agent. counts distinct store_id values where there was at least one interaction with the sales agent (interaction_agent = &#39;interacted&#39;). unit: count of unique stores. synonyms: &quot;interacting stores&quot;, &quot;active agent stores&quot;,
+          &quot;tiendas que interactuaron&quot;, &quot;tiendas activas con el agente&quot;.
+granularity: store_id. example: if 600 stores are exposed and 300 interact at least once, then
+         interacted_sales_agent_store_count = 300.
+">
+                            <td class="metric-name-cell">interacted_sales_agent_store_count</td>
+                            <td class="description-cell">Total number of unique stores that actively interacted with the Sales Agent.</td>
+                        </tr>
+
+                        <tr data-name="store_exposure_rate" data-description="percentage of total stores that were exposed to the sales agent feature. (audience_agent = &#39;exposed&#39;) formula: exposed_sales_agent_store_count / sales_agent_store_count. unit: percentage (0–100%). synonyms: &quot;exposure rate&quot;, &quot;sales agent reach&quot;, 
+          &quot;tasa de exposición de tiendas&quot;, &quot;cobertura del agente&quot;.
+granularity: store_id. example: if 800 stores exist and 600 were exposed to the sales agent,
+         the store exposure rate = 600 / 800 = 75%.
+">
+                            <td class="metric-name-cell">store_exposure_rate</td>
+                            <td class="description-cell">Percentage of total stores that were exposed to the Sales Agent feature.</td>
+                        </tr>
+
+                        <tr data-name="store_interaction_rate" data-description="percentage of exposed stores that actively interacted with the sales agent. formula: interacted_sales_agent_store_count / exposed_sales_agent_store_count. unit: percentage (0–100%). synonyms: &quot;interaction rate&quot;, &quot;sales agent adoption&quot;, 
+          &quot;tasa de interacción de tiendas&quot;, &quot;adopción del agente&quot;.
+granularity: store_id. example: if 600 stores were exposed and 300 interacted,
+         the store interaction rate = 300 / 600 = 50%.
+">
+                            <td class="metric-name-cell">store_interaction_rate</td>
+                            <td class="description-cell">Percentage of exposed stores that actively interacted with the Sales Agent.</td>
+                        </tr>
+
+                        <tr data-name="total_flowbuilder_sessions_sales_agent" data-description="total number of unique flowbuilder sessions (interacted + no interacted). counts all distinct flowbuilder_session_id values. unit: count of unique sessions. synonyms: &quot;flowbuilder sessions&quot;, &quot;total sessions&quot;, &quot;total conversations&quot;,
+          &quot;sesiones del agente&quot;, &quot;sesiones flowbuilder&quot;.
+granularity: flowbuilder_session_id, store_id, bot_id, day (via flowbuilder_open_ts). example: if 10,500 unique flowbuilder sessions were initiated within a month,
+         total_flowbuilder_sessions_sales_agent = 10,500.
+">
+                            <td class="metric-name-cell">total_flowbuilder_sessions_sales_agent</td>
+                            <td class="description-cell">Total number of unique flowbuilder sessions (Interacted + No Interacted).</td>
+                        </tr>
+
+                        <tr data-name="interacted_commerce_session_count_sales_agent" data-description="total number of unique commerce sessions in which the sales agent actively interacted with the user. counts distinct commerce_session_id values for sessions where interaction_agent = &#39;interacted&#39;, meaning the agent participated in at least one meaningful exchange with the user during the shopping journey. unit: count of unique commerce sessions. synonyms: &quot;interacted commerce sessions&quot;, &quot;active agent commerce sessions&quot;,
+          &quot;sesiones comerciales con interacción&quot;, &quot;commerce sessions with agent engagement&quot;.
+granularity: commerce_session_id, store_id, bot_id, day. example: if 5,000 total commerce sessions exist and 3,200 had agent interactions,
+         interacted_commerce_session_count_sales_agent = 3,200.
+">
+                            <td class="metric-name-cell">interacted_commerce_session_count_sales_agent</td>
+                            <td class="description-cell">Total number of unique commerce sessions in which the Sales Agent actively interacted with the user.</td>
+                        </tr>
+
+                        <tr data-name="order_count_sales_agent" data-description="total number of unique orders generated in sessions where the sales agent actively interacted with the user. counts distinct order_id values from commerce sessions in which interaction_agent = &#39;interacted&#39;. unit: count of unique orders. synonyms: &quot;interacted orders&quot;, &quot;orders with agent engagement&quot;, &quot;orderes placed with an agent&quot;,
+          &quot;órdenes con interacción&quot;, &quot;pedidos generados con participación del agente&quot;.
+granularity: order_id, day. example: if 1,200 total orders exist but only 800 come from interacted sessions,
+         order_count = 800.
+">
+                            <td class="metric-name-cell">order_count_sales_agent</td>
+                            <td class="description-cell">Total number of unique orders generated in sessions where the Sales Agent actively interacted with the user.</td>
+                        </tr>
+
+                        <tr data-name="order_conversion_rate_sales_agent" data-description="percentage of interacted commerce sessions that resulted in a completed order. measures the effectiveness of the sales agent in driving purchases by calculating the share of commerce sessions with agent interaction (interaction_agent = &#39;interacted&#39;) that led to an order being placed. formula: order_count_sales_agent / interacted_commerce_session_count_sales_agent. unit: percentage (0–100%). synonyms: &quot;order conversion&quot;, &quot;agent conversion rate&quot;, 
+          &quot;tasa de conversión de órdenes&quot;, &quot;conversión en sesiones con interacción&quot;.
+granularity: commerce_session_id, order_id, store_id, bot_id, day. notes: this metric reflects *true* conversion impact, as it excludes sessions
+       where the agent was only exposed but did not interact. useful for 
+       evaluating the agent’s direct effectiveness in commerce flows.
+example: if 3,000 interacted commerce sessions occurred and 900 produced an order,
+         the order conversion rate = 900 / 3,000 = 30%.
+">
+                            <td class="metric-name-cell">order_conversion_rate_sales_agent</td>
+                            <td class="description-cell">Percentage of interacted commerce sessions that resulted in a completed order.</td>
+                        </tr>
+
+                        <tr data-name="total_revenue_sales_agent" data-description="total revenue generated from orders in sessions where the sales agent actively interacted with the user. unit: currency (e.g., mxn, cop, clp depending on the dataset). synonyms: &quot;interacted revenue&quot;, &quot;agent-driven revenue&quot;,
+          &quot;ingresos con interacción&quot;, &quot;revenue con participación del agente&quot;.
+granularity: order_id, store_id, bot_id, day. example: if total revenue is 1,500,000 mxn but only 900,000 mxn came from sessions
+         with interaction, then total_revenue_sales_agent = 900,000 mxn.
+">
+                            <td class="metric-name-cell">total_revenue_sales_agent</td>
+                            <td class="description-cell">Total revenue generated from orders in sessions where the Sales Agent actively interacted with the user.</td>
+                        </tr>
+
+                        <tr data-name="average_order_value_sales_agent" data-description="average revenue per order in sessions where the sales agent actively interacted  with the user. calculates the mean value of all orders originating from  interactions where interaction_agent = &#39;interacted&#39;.  formula: total_revenue_sales_agent / order_count_sales_agent. unit: currency (e.g., mxn, cop, clp depending on the dataset). synonyms: &quot;aov&quot;, &quot;interacted aov&quot;, &quot;average agent order value&quot;, 
+          &quot;valor promedio de pedido con interacción&quot;.
+granularity: order_id, store_id, bot_id, day. example: if interacted orders generated 900,000 mxn across 800 orders, the 
+         average_interacted_order_value = 900,000 / 800 = 1,125 mxn.
+">
+                            <td class="metric-name-cell">average_order_value_sales_agent</td>
+                            <td class="description-cell">Average revenue per order in sessions where the Sales Agent actively interacted  with the user.</td>
+                        </tr>
+
+                        <tr data-name="revenue_per_store_sales_agent" data-description="average revenue generated per store in sessions where the sales agent actively interacted with the user. divides the total interacted revenue (total_revenue_sales_agent) by the number of stores that interacted with the agent (interacted_sales_agent_store_count). formula: total_revenue_sales_agent / interacted_sales_agent_store_count. unit: currency per store (e.g., mxn/store, cop/store). synonyms: &quot;revenue per engaged store&quot;, &quot;interacted revenue per store&quot;,
+          &quot;ingresos por tienda con interacción&quot;, &quot;average store revenue (interacted)&quot;.
+granularity: store_id, bot_id, order_id, day. example: if 900,000 mxn of interacted revenue came from 300 interacting stores,
+         revenue_per_store_sales_agent = 900,000 / 300 = 3,000 mxn por tienda.
+">
+                            <td class="metric-name-cell">revenue_per_store_sales_agent</td>
+                            <td class="description-cell">Average revenue generated per store in sessions where the Sales Agent actively interacted with the user.</td>
+                        </tr>
+
+                        <tr data-name="total_agent_interactions" data-description="total number of interactions exchanged between users and the sales agent. unit: count of interactions. synonyms: &quot;agent interactions&quot;, &quot;total interactions&quot;, 
+          &quot;interacciones del agente&quot;, &quot;conversational events&quot;.
+granularity: flowbuilder_session_id, store_id, bot_id, day. example: if across all sessions users exchanged 45,000 messages or interactions 
+         with the agent, total_agent_interactions = 45,000.
+">
+                            <td class="metric-name-cell">total_agent_interactions</td>
+                            <td class="description-cell">Total number of interactions exchanged between users and the Sales Agent.</td>
+                        </tr>
+
+                        <tr data-name="avg_interactions_per_session_sales_agent" data-description="average number of interactions exchanged with the sales agent per session. calculates the mean count of interaction events (n_interactions) across all flowbuilder sessions where the sales agent participated, indicating how  conversational or interactive a typical session is. formula: total_agent_interactions / total_flowbuilder_sessions_sales_agent. unit: interactions per session. synonyms: &quot;average agent interactions&quot;, &quot;interactions per session&quot;, 
+          &quot;promedio de interacciones por sesión&quot;, 
+          &quot;intensity of interaction&quot;, &quot;nivel de interacción por sesión&quot;.
+granularity: flowbuilder_session_id, store_id, bot_id, day. example: if there were 45,000 total interactions and 10,000 sessions, 
+         avg_interactions_per_session_sales_agent = 4.5 interactions por sesión.
+">
+                            <td class="metric-name-cell">avg_interactions_per_session_sales_agent</td>
+                            <td class="description-cell">Average number of interactions exchanged with the Sales Agent per session.</td>
+                        </tr>
+
+                        <tr data-name="sessions_with_image" data-description="total number of unique sessions in which the user sent at least one image message. business definition: counts distinct flowbuilder_session_id values where an image was included in the conversation, providing a measure of visual media engagement between the user and the sales agent. unit: count of unique sessions. synonyms: &quot;image sessions&quot;, &quot;sessions with images&quot;, 
+          &quot;sesiones con imagen&quot;, &quot;image message engagement&quot;.
+granularity: flowbuilder_session_id, day. notes: includes all sessions with at least one image, regardless of whether the
+       session included interaction with the agent. useful for analyzing customer
+       behavior and media usage within conversational flows.
+example: if 10,000 total sessions occurred and 1,500 included at least one image,
+         sessions_with_image = 1,500.
+">
+                            <td class="metric-name-cell">sessions_with_image</td>
+                            <td class="description-cell">Total number of unique sessions in which the user sent at least one image message.</td>
+                        </tr>
+
+                        <tr data-name="sessions_with_audio" data-description="total number of unique sessions in which the user sent at least one audio message. counts distinct flowbuilder_session_id values where an audio note or voice message was sent during the conversation. unit: count of unique sessions. synonyms: &quot;audio sessions&quot;, &quot;sessions with audio&quot;, 
+          &quot;sesiones con audio&quot;, &quot;voice message engagement&quot;.
+granularity: flowbuilder_session_id, day. example: if 10,000 total sessions occurred and 800 included at least one audio message,
+         sessions_with_audio = 800.
+">
+                            <td class="metric-name-cell">sessions_with_audio</td>
+                            <td class="description-cell">Total number of unique sessions in which the user sent at least one audio message.</td>
+                        </tr>
+
+                        <tr data-name="interacted_stores_with_orders" data-description="number of unique stores that both interacted with the sales agent and placed at least one order. unit: count of unique stores. synonyms: &quot;interacted stores with orders&quot;, &quot;engaged stores converting to orders&quot;,
+          &quot;tiendas con interacción y pedidos&quot;, &quot;conversion stores (interacted)&quot;.
+granularity: store_id, day. example: if 300 stores interacted with the agent and 180 of them placed an order,
+         interacted_stores_with_orders = 180.
+">
+                            <td class="metric-name-cell">interacted_stores_with_orders</td>
+                            <td class="description-cell">Number of unique stores that both interacted with the Sales Agent and placed at least one order.</td>
+                        </tr>
+
+                        <tr data-name="p1_order_count" data-description="total number of unique orders placed by stores classified in the oris p1 segment. counts distinct order_id values where the oris segment for the store is &#39;p1&#39;, representing priority or high-value stores within the oris framework. unit: count of unique orders. synonyms: &quot;p1 orders&quot;, &quot;oris p1 orders&quot;, &quot;pedidos p1&quot;, 
+          &quot;órdenes de tiendas p1&quot;, &quot;high-priority segment orders&quot;.
+granularity: order_id, store_id, bot_id, day. example: if p1 stores placed 350 unique orders during the period, 
+         p1_order_count = 350.
+">
+                            <td class="metric-name-cell">p1_order_count</td>
+                            <td class="description-cell">Total number of unique orders placed by stores classified in the Oris P1 segment.</td>
+                        </tr>
+
+                        <tr data-name="r1_order_count" data-description="total number of unique orders placed by stores classified in the oris r1 segment. counts distinct order_id values where the store’s oris segment  is &#39;r1&#39;. unit: count of unique orders. synonyms: &quot;r1 orders&quot;, &quot;oris r1 orders&quot;, &quot;pedidos r1&quot;, 
+          &quot;órdenes de tiendas r1&quot;, &quot;retention segment orders&quot;.
+granularity: order_id, store_id, day. example: if r1 stores placed 220 unique orders during the period,
+         r1_order_count = 220.
+">
+                            <td class="metric-name-cell">r1_order_count</td>
+                            <td class="description-cell">Total number of unique orders placed by stores classified in the Oris R1 segment.</td>
+                        </tr>
+
+                        <tr data-name="p1_sales_agent_store_count" data-description="total number of unique stores classified under oris segment p1. counts distinct store_id values where the oris classification is &#39;p1&#39;. unit: count of unique stores. synonyms: &quot;p1 stores&quot;, &quot;oris p1 stores&quot;,
+          &quot;tiendas p1&quot;, &quot;tiendas oris p1&quot;.
+granularity: store_id, bot_id, day. example: if 850 stores exist and 120 are tagged as p1, then
+         p1_sales_agent_store_count = 120.
+">
+                            <td class="metric-name-cell">p1_sales_agent_store_count</td>
+                            <td class="description-cell">Total number of unique stores classified under Oris segment P1.</td>
+                        </tr>
+
+                        <tr data-name="r1_sales_agent_store_count" data-description="total number of unique stores classified under oris segment r1. counts distinct store_id values where the oris classification is &#39;r1&#39;. unit: count of unique stores. synonyms: &quot;r1 stores&quot;, &quot;oris r1 stores&quot;,
+          &quot;tiendas r1&quot;, &quot;tiendas oris r1&quot;.
+granularity: store_id, bot_id, day example: if 850 stores exist and 200 are tagged as r1, then
+         r1_sales_agent_store_count = 200.
+">
+                            <td class="metric-name-cell">r1_sales_agent_store_count</td>
+                            <td class="description-cell">Total number of unique stores classified under Oris segment R1.</td>
+                        </tr>
+
+                        <tr data-name="r1_fallback_sales_agent_store_count" data-description="total number of unique stores classified under oris segment &quot;r1 fallback&quot;. counts distinct store_id values where the oris classification is &#39;r1 fallback&#39;. unit: count of unique stores. synonyms: &quot;r1 fallback stores&quot;, &quot;oris r1 fallback stores&quot;,
+          &quot;tiendas r1 fallback&quot;, &quot;tiendas fallback r1&quot;.
+granularity: store_id, bot_id, day. example: if 850 stores exist and 50 are tagged as r1 fallback, then
+         r1_fallback_sales_agent_store_count = 50.
+">
+                            <td class="metric-name-cell">r1_fallback_sales_agent_store_count</td>
+                            <td class="description-cell">Total number of unique stores classified under Oris segment &quot;R1 Fallback&quot;.</td>
+                        </tr>
+
+                        <tr data-name="audio_engagement_rate" data-description="percentage of flowbuilder sessions in which the user sent at least one audio. measures the level of audio media engagement from users interacting with the sales agent by quantifying how often audio messages are present in sessions. formula: sessions_with_audio / total_flowbuilder_sessions_sales_agent. unit: percentage (0–100%). synonyms: &quot;audio usage rate&quot;, &quot;audio message engagement&quot;, &quot;audio engagement&quot;. granularity: bot_id, store_id, flowbuilder_session_id, day. example: if there are 2,000 total sessions and 300 include at least one audio,
+         then the audio engagement rate is 15%.
+">
+                            <td class="metric-name-cell">audio_engagement_rate</td>
+                            <td class="description-cell">Percentage of flowbuilder sessions in which the user sent at least one audio.</td>
+                        </tr>
+
+                        <tr data-name="image_engagement_rate" data-description="percentage of flowbuilder sessions in which the user sent at least one image. measures the level of visual media engagement from users interacting with the sales agent by quantifying how often image messages are present in sessions. formula: sessions_with_image / total_flowbuilder_sessions_sales_agent. unit: percentage (0–100%). synonyms: &quot;image usage rate&quot;, &quot;image message engagement&quot;, 
+          &quot;sessions rate with images&quot;, &quot;engagement con imágenes&quot;.
+granularity: bot_id, store_id, flowbuilder_session_id, day. example: if there are 2,000 total sessions and 300 include at least one image,
+         then the image engagement rate is 15%.
+">
+                            <td class="metric-name-cell">image_engagement_rate</td>
+                            <td class="description-cell">Percentage of flowbuilder sessions in which the user sent at least one image.</td>
+                        </tr>
+
+                        <tr data-name="agent_usage_rate_store" data-description="average number of agent-initiated flowbuilder sessions per unique store. formula: total_flowbuilder_sessions_sales_agent / interacted_sales_agent_store_count. unit: sessions per store. synonyms: &quot;agent usage intensity&quot;, &quot;sessions per store&quot;, 
+          &quot;tasa de uso del agente por tienda&quot;, &quot;intensidad de uso del agente&quot;.
+granularity: store_id, bot_id, flowbuilder_session_id, day. example: if there are 1,000 agent flowbuilder sessions across 100 stores,
+         the agent usage rate by store is 10 sessions per store.
+">
+                            <td class="metric-name-cell">agent_usage_rate_store</td>
+                            <td class="description-cell">Average number of Agent-initiated flowbuilder sessions per unique store.</td>
+                        </tr>
+
+                        <tr data-name="total_suggested_revenue_sales_agent" data-description="total revenue generated specifically from orders where the suggested order feature  was triggered and the sales agent actively interacted with the user. synonyms: &quot;suggested revenue&quot;, &quot;suggested gmv&quot;, &quot;revenue from suggested orders&quot;. granularity: store_id, bot_id, flowbuilder_session_id, order_id.
+">
+                            <td class="metric-name-cell">total_suggested_revenue_sales_agent</td>
+                            <td class="description-cell">Total revenue generated specifically from orders where the Suggested Order feature  was triggered and the Sales Agent actively interacted with the user.</td>
+                        </tr>
+
+                        <tr data-name="suggested_order_adoption_value" data-description="proportion of total revenue generated from orders influenced by the suggested order feature. measures how much of the overall gmv was directly driven by suggested orders. formula: total_suggested_revenue_sales_agent / total_revenue_sales_agent. unit: percentage (0–100%). synonyms: &quot;suggested gmv share&quot;, &quot;suggested revenue contribution&quot;,
+          &quot;valor de adopción de sugerencias&quot;, &quot;adopción de órdenes sugeridas&quot;.
+granularity: store_id, bot_id, flowbuilder_session_id, order_id. example: if total revenue is 100,000 and suggested revenue is 20,000, 
+         adoption value = 20%.
+">
+                            <td class="metric-name-cell">suggested_order_adoption_value</td>
+                            <td class="description-cell">Proportion of total revenue generated from orders influenced by the Suggested Order feature.</td>
+                        </tr>
+
+                        <tr data-name="omnichannel_revenue" data-description="total revenue omnichannel">
+                            <td class="metric-name-cell">omnichannel_revenue</td>
+                            <td class="description-cell">Total Revenue Omnichannel.</td>
+                        </tr>
+
+                        <tr data-name="omnichannel_orders" data-description="total orders omnichannel">
+                            <td class="metric-name-cell">omnichannel_orders</td>
+                            <td class="description-cell">Total Orders Omnichannel.</td>
+                        </tr>
+
+                        <tr data-name="omnichannel_skus" data-description="distinct skus sold omnichannel">
+                            <td class="metric-name-cell">omnichannel_skus</td>
+                            <td class="description-cell">Distinct SKUs Sold Omnichannel.</td>
+                        </tr>
+
+                        <tr data-name="omnichannel_customers" data-description="distinct buyers omnichannel">
+                            <td class="metric-name-cell">omnichannel_customers</td>
+                            <td class="description-cell">Distinct Buyers Omnichannel.</td>
+                        </tr>
+
+                        <tr data-name="omnichannel_aov" data-description="average revenue per order (total revenue / total orders) omnichannel.">
+                            <td class="metric-name-cell">omnichannel_aov</td>
+                            <td class="description-cell">Average revenue per order (Total Revenue / Total Orders) Omnichannel.</td>
+                        </tr>
+
+                        <tr data-name="omnichannel_arpu" data-description="average revenue per distinct buyer (total revenue / distinct customers) omnichannel.">
+                            <td class="metric-name-cell">omnichannel_arpu</td>
+                            <td class="description-cell">Average revenue per distinct buyer (Total Revenue / Distinct Customers) Omnichannel.</td>
+                        </tr>
+
+                        <tr data-name="omnichannel_skus_per_order" data-description="average number of skus per order (distinct skus / orders) omnichannel.">
+                            <td class="metric-name-cell">omnichannel_skus_per_order</td>
+                            <td class="description-cell">Average number of SKUs per order (Distinct SKUs / Orders) Omnichannel.</td>
+                        </tr>
+
+                        <tr data-name="count_users_generated_events" data-description="total users that triggered any event on flowbuilder">
+                            <td class="metric-name-cell">count_users_generated_events</td>
+                            <td class="description-cell">Total users that triggered any event on flowbuilder.</td>
+                        </tr>
+
+                        <tr data-name="count_stores_generated_events" data-description="total stores that generated any event in flow builder where the storeid property was set">
+                            <td class="metric-name-cell">count_stores_generated_events</td>
+                            <td class="description-cell">Total stores that generated any event in flow builder where the storeId property was set.</td>
+                        </tr>
+
+                        <tr data-name="total_sessions_generated_events" data-description="total sessions in flow builder that generated any event">
+                            <td class="metric-name-cell">total_sessions_generated_events</td>
+                            <td class="description-cell">Total sessions in flow builder that generated any event.</td>
+                        </tr>
+
+                        <tr data-name="count_orders_commerce" data-description="total orders generated on commerce">
+                            <td class="metric-name-cell">count_orders_commerce</td>
+                            <td class="description-cell">Total Orders generated on commerce.</td>
+                        </tr>
+
+                        <tr data-name="total_revenue_commerce" data-description="total revenue (gmv) generated on commerce">
+                            <td class="metric-name-cell">total_revenue_commerce</td>
+                            <td class="description-cell">Total Revenue (GMV) generated on commerce.</td>
+                        </tr>
+
+                        <tr data-name="distinct_stores_buying_commerce" data-description="distinct buyers (stores) on commerce">
+                            <td class="metric-name-cell">distinct_stores_buying_commerce</td>
+                            <td class="description-cell">Distinct Buyers (Stores) on commerce.</td>
+                        </tr>
+
+                        <tr data-name="aov" data-description="sum of order values (gmv) divided by count of distinct orders.">
+                            <td class="metric-name-cell">aov</td>
+                            <td class="description-cell">Sum of order values (GMV) divided by count of distinct orders.</td>
+                        </tr>
+
+                        <tr data-name="arpu" data-description="sum of order values (gmv) divided by distinct stores purchasing.">
+                            <td class="metric-name-cell">arpu</td>
+                            <td class="description-cell">Sum of order values (GMV) divided by distinct stores purchasing.</td>
+                        </tr>
+
+                        <tr data-name="count_accounts" data-description="count of distinct accounts">
+                            <td class="metric-name-cell">count_accounts</td>
+                            <td class="description-cell">Count of distinct accounts.</td>
+                        </tr>
+
+                        <tr data-name="active_count_accounts" data-description="count of distinct active accounts only">
+                            <td class="metric-name-cell">active_count_accounts</td>
+                            <td class="description-cell">Count of distinct active accounts only.</td>
+                        </tr>
+
+                        <tr data-name="total_current_arr_active" data-description="total current arr for active accounts (deduplicated by account using max arr per account)">
+                            <td class="metric-name-cell">total_current_arr_active</td>
+                            <td class="description-cell">Total Current ARR for active accounts (deduplicated by account using max ARR per account).</td>
+                        </tr>
+
+                        <tr data-name="average_opportunity_amount_active" data-description="average opportunity amount">
+                            <td class="metric-name-cell">average_opportunity_amount_active</td>
+                            <td class="description-cell">Average opportunity amount.</td>
+                        </tr>
+
+                        <tr data-name="total_opportunity_amount_active" data-description="total opportunity amount&quot;">
+                            <td class="metric-name-cell">total_opportunity_amount_active</td>
+                            <td class="description-cell">Total opportunity amount&quot;.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Detail Tab -->
+        <div id="detailTab" class="tab-content">
+            <div class="metrics-grid" id="metricsGrid">
+
+                <div class="metric-card" data-name="count_triggers_with_orders" data-description="triggers that resulted in orders">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_triggers_with_orders">count_triggers_with_orders</div>
+                        <div class="metric-domain" title="trigger_outcome">trigger_outcome</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Triggers that resulted in orders
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="total_order_value_from_notifications" data-description="sum of order value from outcomes linked to notifications through triggers, filtered to prioritized order-type outcomes.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="total_order_value_from_notifications">total_order_value_from_notifications</div>
+                        <div class="metric-domain" title="trigger_outcome">trigger_outcome</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Sum of order value from outcomes linked to notifications through triggers, filtered to prioritized order-type outcomes.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">outcome_id__is_priority_trigger</span>
+                            <span class="dimension-tag">outcome_id__reference_type</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;outcome_id__is_priority_trigger&#39;) }} = true
+AND {{ Dimension(&#39;outcome_id__reference_type&#39;) }} IN (
+  &#39;commerce_headless_order_id&#39;,
+  &#39;integrations_fct_orders_order_id&#39;,
+  &#39;integrations_fct_orders_order&#39;)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="cumulative_total_stores" data-description="cumulative count of stores over time">
+                    <div class="metric-header">
+                        <div class="metric-name" title="cumulative_total_stores">cumulative_total_stores</div>
+                        <div class="metric-domain" title="registration_stores">registration_stores</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Cumulative count of stores over time
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_distinct_stores_registered" data-description="count of distinct stores registered">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_distinct_stores_registered">count_distinct_stores_registered</div>
+                        <div class="metric-domain" title="registration_stores">registration_stores</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Count of distinct stores registered
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_distinct_stores_registered_yalo_force" data-description="count of distinct stores registered by yalo force">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_distinct_stores_registered_yalo_force">count_distinct_stores_registered_yalo_force</div>
+                        <div class="metric-domain" title="registration_stores">registration_stores</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Count of distinct stores registered by yalo force
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">store_registration_id__registered_using_yalo_force</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;store_registration_id__registered_using_yalo_force&#39;) }} = True</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_delivered_notifications" data-description="total delivered notifications">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_delivered_notifications">count_delivered_notifications</div>
+                        <div class="metric-domain" title="notifications">notifications</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total Delivered Notifications
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_responded_notifications" data-description="total responded notifications">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_responded_notifications">count_responded_notifications</div>
+                        <div class="metric-domain" title="notifications">notifications</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total Responded Notifications
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_total_notifications" data-description="total notifications">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_total_notifications">count_total_notifications</div>
+                        <div class="metric-domain" title="notifications">notifications</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total Notifications
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_error_notifications" data-description="total error notifications ">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_error_notifications">count_error_notifications</div>
+                        <div class="metric-domain" title="notifications">notifications</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total Error Notifications 
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="notification_delivery_rate" data-description="percentage of notifications successfully delivered to users.">
+                    <div class="metric-header">
+                        <div class="metric-name" title="notification_delivery_rate">notification_delivery_rate</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Percentage of notifications successfully delivered to users.
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="notification_response_rate" data-description="percentage of notifications that received a user response within 24 hours after delivery.">
+                    <div class="metric-header">
+                        <div class="metric-name" title="notification_response_rate">notification_response_rate</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Percentage of notifications that received a user response within 24 hours after delivery.
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="notification_error_rate" data-description="percentage of notifications that resulted in an error during creation or sending.">
+                    <div class="metric-header">
+                        <div class="metric-name" title="notification_error_rate">notification_error_rate</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Percentage of notifications that resulted in an error during creation or sending.
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="converted_notifications" data-description="percentage of triggers that resulted in priority order outcomes">
+                    <div class="metric-header">
+                        <div class="metric-name" title="converted_notifications">converted_notifications</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Percentage of triggers that resulted in priority order outcomes
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_stores_impacted_by_campaign" data-description="distinct count of stores that were impacted by campaigns or notifications.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_stores_impacted_by_campaign">count_stores_impacted_by_campaign</div>
+                        <div class="metric-domain" title="store_notifications">store_notifications</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Distinct count of stores that were impacted by campaigns or notifications.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">notif_id__delivered_tstamp</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;notif_id__delivered_tstamp&#39;) }} IS NOT NULL
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_stores_responsive_to_campaign" data-description="distinct count of stores that responded to campaigns or notifications.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_stores_responsive_to_campaign">count_stores_responsive_to_campaign</div>
+                        <div class="metric-domain" title="store_notifications">store_notifications</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Distinct count of stores that responded to campaigns or notifications.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">notif_id__response_message_tstamp</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;notif_id__response_message_tstamp&#39;) }} IS NOT NULL
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_stores_irra_good_recency" data-description="distinct count of stores that have good recency based on irra playbook. a store have good recency means the last marketing notification received were within 7 days.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_stores_irra_good_recency">count_stores_irra_good_recency</div>
+                        <div class="metric-domain" title="store_notifications">store_notifications</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Distinct count of stores that have good recency based on IRRA playbook. A store have good recency means the last marketing notification received were within 7 days.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">notif_id__delivered_tstamp</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">DATE_DIFF(CURRENT_DATE(), DATE({{ Dimension(&#39;notif_id__delivered_tstamp&#39;) }}), DAY) &lt;= 7
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_stores_irra_neutral_recency" data-description="distinct count of stores that have neutral recency based on irra playbook. a store has neutral recency means the last marketing notification was received between 8 and 14 days ago.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_stores_irra_neutral_recency">count_stores_irra_neutral_recency</div>
+                        <div class="metric-domain" title="store_notifications">store_notifications</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Distinct count of stores that have neutral recency based on IRRA playbook. A store has neutral recency means the last marketing notification was received between 8 and 14 days ago.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">notif_id__delivered_tstamp</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">DATE_DIFF(CURRENT_DATE(), DATE({{ Dimension(&#39;notif_id__delivered_tstamp&#39;) }}), DAY) &gt; 7
+AND DATE_DIFF(CURRENT_DATE(), DATE({{ Dimension(&#39;notif_id__delivered_tstamp&#39;) }}), DAY) &lt;= 14
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_stores_irra_bad_recency" data-description="distinct count of stores that have bad recency based on irra playbook. a store have bad recency means the last marketing notification received were more than 14 days ago.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_stores_irra_bad_recency">count_stores_irra_bad_recency</div>
+                        <div class="metric-domain" title="store_notifications">store_notifications</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Distinct count of stores that have bad recency based on IRRA playbook. A store have bad recency means the last marketing notification received were more than 14 days ago.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">notif_id__delivered_tstamp</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">DATE_DIFF(CURRENT_DATE(), DATE({{ Dimension(&#39;notif_id__delivered_tstamp&#39;) }}), DAY) &gt; 14</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="sales_agent_store_count" data-description="total number of unique stores that have open sessions in the flowbuilder dataset. unit: count of unique stores. synonyms: &quot;unique stores&quot;, &quot;store base&quot;, &quot;active stores&quot;,
+          &quot;tiendas únicas&quot;, &quot;total de tiendas&quot;.
+granularity: store_id, bot_id. example: if 850 distinct store_id values appear in the data for a given month,
+         the sales_agent_store_count is 850.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="sales_agent_store_count">sales_agent_store_count</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique stores that have open sessions in the flowbuilder dataset. Unit: count of unique stores. Synonyms: &quot;Unique stores&quot;, &quot;Store base&quot;, &quot;Active stores&quot;,
+          &quot;Tiendas únicas&quot;, &quot;Total de tiendas&quot;.
+Granularity: store_id, bot_id. Example: If 850 distinct store_id values appear in the data for a given month,
+         the sales_agent_store_count is 850.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="exposed_sales_agent_store_count" data-description="total number of unique stores that were exposed to the sales agent feature. counts distinct store_id values for which the sales agent was enabled or shown  to the store at least once (audience_agent = &#39;exposed&#39;). unit: count of unique stores. synonyms: &quot;exposed stores&quot;, &quot;stores with sales agent enabled&quot;,
+          &quot;tiendas expuestas&quot;, &quot;tiendas con agente habilitado&quot;.
+granularity: store_id. example: if 850 stores exist in total and 600 have the sales agent exposed,
+         exposed_sales_agent_store_count = 600.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="exposed_sales_agent_store_count">exposed_sales_agent_store_count</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique stores that were exposed to the Sales Agent feature. Counts distinct store_id values for which the Sales Agent was enabled or shown  to the store at least once (audience_agent = &#39;Exposed&#39;). Unit: count of unique stores. Synonyms: &quot;Exposed stores&quot;, &quot;Stores with Sales Agent enabled&quot;,
+          &quot;Tiendas expuestas&quot;, &quot;Tiendas con agente habilitado&quot;.
+Granularity: store_id. Example: If 850 stores exist in total and 600 have the Sales Agent exposed,
+         exposed_sales_agent_store_count = 600.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__audience_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__audience_agent&#39;) }} = &#39;Exposed&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="interacted_sales_agent_store_count" data-description="total number of unique stores that actively interacted with the sales agent. counts distinct store_id values where there was at least one interaction with the sales agent (interaction_agent = &#39;interacted&#39;). unit: count of unique stores. synonyms: &quot;interacting stores&quot;, &quot;active agent stores&quot;,
+          &quot;tiendas que interactuaron&quot;, &quot;tiendas activas con el agente&quot;.
+granularity: store_id. example: if 600 stores are exposed and 300 interact at least once, then
+         interacted_sales_agent_store_count = 300.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="interacted_sales_agent_store_count">interacted_sales_agent_store_count</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique stores that actively interacted with the Sales Agent. Counts distinct store_id values where there was at least one interaction with the Sales Agent (interaction_agent = &#39;Interacted&#39;). Unit: count of unique stores. Synonyms: &quot;Interacting stores&quot;, &quot;Active agent stores&quot;,
+          &quot;Tiendas que interactuaron&quot;, &quot;Tiendas activas con el agente&quot;.
+Granularity: store_id. Example: If 600 stores are exposed and 300 interact at least once, then
+         interacted_sales_agent_store_count = 300.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="store_exposure_rate" data-description="percentage of total stores that were exposed to the sales agent feature. (audience_agent = &#39;exposed&#39;) formula: exposed_sales_agent_store_count / sales_agent_store_count. unit: percentage (0–100%). synonyms: &quot;exposure rate&quot;, &quot;sales agent reach&quot;, 
+          &quot;tasa de exposición de tiendas&quot;, &quot;cobertura del agente&quot;.
+granularity: store_id. example: if 800 stores exist and 600 were exposed to the sales agent,
+         the store exposure rate = 600 / 800 = 75%.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="store_exposure_rate">store_exposure_rate</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Percentage of total stores that were exposed to the Sales Agent feature. (audience_agent = &#39;Exposed&#39;) Formula: exposed_sales_agent_store_count / sales_agent_store_count. Unit: percentage (0–100%). Synonyms: &quot;Exposure rate&quot;, &quot;Sales Agent reach&quot;, 
+          &quot;Tasa de exposición de tiendas&quot;, &quot;Cobertura del agente&quot;.
+Granularity: store_id. Example: If 800 stores exist and 600 were exposed to the Sales Agent,
+         the store exposure rate = 600 / 800 = 75%.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="store_interaction_rate" data-description="percentage of exposed stores that actively interacted with the sales agent. formula: interacted_sales_agent_store_count / exposed_sales_agent_store_count. unit: percentage (0–100%). synonyms: &quot;interaction rate&quot;, &quot;sales agent adoption&quot;, 
+          &quot;tasa de interacción de tiendas&quot;, &quot;adopción del agente&quot;.
+granularity: store_id. example: if 600 stores were exposed and 300 interacted,
+         the store interaction rate = 300 / 600 = 50%.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="store_interaction_rate">store_interaction_rate</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Percentage of exposed stores that actively interacted with the Sales Agent. Formula: interacted_sales_agent_store_count / exposed_sales_agent_store_count. Unit: percentage (0–100%). Synonyms: &quot;Interaction rate&quot;, &quot;Sales Agent adoption&quot;, 
+          &quot;Tasa de interacción de tiendas&quot;, &quot;Adopción del agente&quot;.
+Granularity: store_id. Example: If 600 stores were exposed and 300 interacted,
+         the store interaction rate = 300 / 600 = 50%.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="total_flowbuilder_sessions_sales_agent" data-description="total number of unique flowbuilder sessions (interacted + no interacted). counts all distinct flowbuilder_session_id values. unit: count of unique sessions. synonyms: &quot;flowbuilder sessions&quot;, &quot;total sessions&quot;, &quot;total conversations&quot;,
+          &quot;sesiones del agente&quot;, &quot;sesiones flowbuilder&quot;.
+granularity: flowbuilder_session_id, store_id, bot_id, day (via flowbuilder_open_ts). example: if 10,500 unique flowbuilder sessions were initiated within a month,
+         total_flowbuilder_sessions_sales_agent = 10,500.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="total_flowbuilder_sessions_sales_agent">total_flowbuilder_sessions_sales_agent</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique flowbuilder sessions (Interacted + No Interacted). Counts all distinct flowbuilder_session_id values. Unit: count of unique sessions. Synonyms: &quot;Flowbuilder sessions&quot;, &quot;Total sessions&quot;, &quot;Total Conversations&quot;,
+          &quot;Sesiones del agente&quot;, &quot;Sesiones Flowbuilder&quot;.
+Granularity: flowbuilder_session_id, store_id, bot_id, day (via flowbuilder_open_ts). Example: If 10,500 unique flowbuilder sessions were initiated within a month,
+         total_flowbuilder_sessions_sales_agent = 10,500.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="interacted_commerce_session_count_sales_agent" data-description="total number of unique commerce sessions in which the sales agent actively interacted with the user. counts distinct commerce_session_id values for sessions where interaction_agent = &#39;interacted&#39;, meaning the agent participated in at least one meaningful exchange with the user during the shopping journey. unit: count of unique commerce sessions. synonyms: &quot;interacted commerce sessions&quot;, &quot;active agent commerce sessions&quot;,
+          &quot;sesiones comerciales con interacción&quot;, &quot;commerce sessions with agent engagement&quot;.
+granularity: commerce_session_id, store_id, bot_id, day. example: if 5,000 total commerce sessions exist and 3,200 had agent interactions,
+         interacted_commerce_session_count_sales_agent = 3,200.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="interacted_commerce_session_count_sales_agent">interacted_commerce_session_count_sales_agent</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique commerce sessions in which the Sales Agent actively interacted with the user. Counts distinct commerce_session_id values for sessions where interaction_agent = &#39;Interacted&#39;, meaning the agent participated in at least one meaningful exchange with the user during the shopping journey. Unit: count of unique commerce sessions. Synonyms: &quot;Interacted commerce sessions&quot;, &quot;Active agent commerce sessions&quot;,
+          &quot;Sesiones comerciales con interacción&quot;, &quot;Commerce sessions with agent engagement&quot;.
+Granularity: commerce_session_id, store_id, bot_id, day. Example: If 5,000 total commerce sessions exist and 3,200 had agent interactions,
+         interacted_commerce_session_count_sales_agent = 3,200.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="order_count_sales_agent" data-description="total number of unique orders generated in sessions where the sales agent actively interacted with the user. counts distinct order_id values from commerce sessions in which interaction_agent = &#39;interacted&#39;. unit: count of unique orders. synonyms: &quot;interacted orders&quot;, &quot;orders with agent engagement&quot;, &quot;orderes placed with an agent&quot;,
+          &quot;órdenes con interacción&quot;, &quot;pedidos generados con participación del agente&quot;.
+granularity: order_id, day. example: if 1,200 total orders exist but only 800 come from interacted sessions,
+         order_count = 800.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="order_count_sales_agent">order_count_sales_agent</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique orders generated in sessions where the Sales Agent actively interacted with the user. Counts distinct order_id values from commerce sessions in which interaction_agent = &#39;Interacted&#39;. Unit: count of unique orders. Synonyms: &quot;Interacted orders&quot;, &quot;Orders with agent engagement&quot;, &quot;Orderes placed with an agent&quot;,
+          &quot;Órdenes con interacción&quot;, &quot;Pedidos generados con participación del agente&quot;.
+Granularity: order_id, day. Example: If 1,200 total orders exist but only 800 come from interacted sessions,
+         order_count = 800.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="order_conversion_rate_sales_agent" data-description="percentage of interacted commerce sessions that resulted in a completed order. measures the effectiveness of the sales agent in driving purchases by calculating the share of commerce sessions with agent interaction (interaction_agent = &#39;interacted&#39;) that led to an order being placed. formula: order_count_sales_agent / interacted_commerce_session_count_sales_agent. unit: percentage (0–100%). synonyms: &quot;order conversion&quot;, &quot;agent conversion rate&quot;, 
+          &quot;tasa de conversión de órdenes&quot;, &quot;conversión en sesiones con interacción&quot;.
+granularity: commerce_session_id, order_id, store_id, bot_id, day. notes: this metric reflects *true* conversion impact, as it excludes sessions
+       where the agent was only exposed but did not interact. useful for 
+       evaluating the agent’s direct effectiveness in commerce flows.
+example: if 3,000 interacted commerce sessions occurred and 900 produced an order,
+         the order conversion rate = 900 / 3,000 = 30%.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="order_conversion_rate_sales_agent">order_conversion_rate_sales_agent</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Percentage of interacted commerce sessions that resulted in a completed order. Measures the effectiveness of the Sales Agent in driving purchases by calculating the share of commerce sessions with agent interaction (interaction_agent = &#39;Interacted&#39;) that led to an order being placed. Formula: order_count_sales_agent / interacted_commerce_session_count_sales_agent. Unit: percentage (0–100%). Synonyms: &quot;Order conversion&quot;, &quot;Agent conversion rate&quot;, 
+          &quot;Tasa de conversión de órdenes&quot;, &quot;Conversión en sesiones con interacción&quot;.
+Granularity: commerce_session_id, order_id, store_id, bot_id, day. Notes: This metric reflects *true* conversion impact, as it excludes sessions
+       where the agent was only exposed but did not interact. Useful for 
+       evaluating the agent’s direct effectiveness in commerce flows.
+Example: If 3,000 interacted commerce sessions occurred and 900 produced an order,
+         the order conversion rate = 900 / 3,000 = 30%.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="total_revenue_sales_agent" data-description="total revenue generated from orders in sessions where the sales agent actively interacted with the user. unit: currency (e.g., mxn, cop, clp depending on the dataset). synonyms: &quot;interacted revenue&quot;, &quot;agent-driven revenue&quot;,
+          &quot;ingresos con interacción&quot;, &quot;revenue con participación del agente&quot;.
+granularity: order_id, store_id, bot_id, day. example: if total revenue is 1,500,000 mxn but only 900,000 mxn came from sessions
+         with interaction, then total_revenue_sales_agent = 900,000 mxn.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="total_revenue_sales_agent">total_revenue_sales_agent</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total revenue generated from orders in sessions where the Sales Agent actively interacted with the user. Unit: currency (e.g., MXN, COP, CLP depending on the dataset). Synonyms: &quot;Interacted revenue&quot;, &quot;Agent-driven revenue&quot;,
+          &quot;Ingresos con interacción&quot;, &quot;Revenue con participación del agente&quot;.
+Granularity: order_id, store_id, bot_id, day. Example: If total revenue is 1,500,000 MXN but only 900,000 MXN came from sessions
+         with interaction, then total_revenue_sales_agent = 900,000 MXN.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="average_order_value_sales_agent" data-description="average revenue per order in sessions where the sales agent actively interacted  with the user. calculates the mean value of all orders originating from  interactions where interaction_agent = &#39;interacted&#39;.  formula: total_revenue_sales_agent / order_count_sales_agent. unit: currency (e.g., mxn, cop, clp depending on the dataset). synonyms: &quot;aov&quot;, &quot;interacted aov&quot;, &quot;average agent order value&quot;, 
+          &quot;valor promedio de pedido con interacción&quot;.
+granularity: order_id, store_id, bot_id, day. example: if interacted orders generated 900,000 mxn across 800 orders, the 
+         average_interacted_order_value = 900,000 / 800 = 1,125 mxn.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="average_order_value_sales_agent">average_order_value_sales_agent</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Average revenue per order in sessions where the Sales Agent actively interacted  with the user. Calculates the mean value of all orders originating from  interactions where interaction_agent = &#39;Interacted&#39;.  Formula: total_revenue_sales_agent / order_count_sales_agent. Unit: currency (e.g., MXN, COP, CLP depending on the dataset). Synonyms: &quot;AOV&quot;, &quot;Interacted AOV&quot;, &quot;Average agent order value&quot;, 
+          &quot;Valor promedio de pedido con interacción&quot;.
+Granularity: order_id, store_id, bot_id, day. Example: If interacted orders generated 900,000 MXN across 800 orders, the 
+         average_interacted_order_value = 900,000 / 800 = 1,125 MXN.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="revenue_per_store_sales_agent" data-description="average revenue generated per store in sessions where the sales agent actively interacted with the user. divides the total interacted revenue (total_revenue_sales_agent) by the number of stores that interacted with the agent (interacted_sales_agent_store_count). formula: total_revenue_sales_agent / interacted_sales_agent_store_count. unit: currency per store (e.g., mxn/store, cop/store). synonyms: &quot;revenue per engaged store&quot;, &quot;interacted revenue per store&quot;,
+          &quot;ingresos por tienda con interacción&quot;, &quot;average store revenue (interacted)&quot;.
+granularity: store_id, bot_id, order_id, day. example: if 900,000 mxn of interacted revenue came from 300 interacting stores,
+         revenue_per_store_sales_agent = 900,000 / 300 = 3,000 mxn por tienda.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="revenue_per_store_sales_agent">revenue_per_store_sales_agent</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Average revenue generated per store in sessions where the Sales Agent actively interacted with the user. Divides the total interacted revenue (total_revenue_sales_agent) by the number of stores that interacted with the agent (interacted_sales_agent_store_count). Formula: total_revenue_sales_agent / interacted_sales_agent_store_count. Unit: currency per store (e.g., MXN/store, COP/store). Synonyms: &quot;Revenue per engaged store&quot;, &quot;Interacted revenue per store&quot;,
+          &quot;Ingresos por tienda con interacción&quot;, &quot;Average store revenue (interacted)&quot;.
+Granularity: store_id, bot_id, order_id, day. Example: If 900,000 MXN of interacted revenue came from 300 interacting stores,
+         revenue_per_store_sales_agent = 900,000 / 300 = 3,000 MXN por tienda.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="total_agent_interactions" data-description="total number of interactions exchanged between users and the sales agent. unit: count of interactions. synonyms: &quot;agent interactions&quot;, &quot;total interactions&quot;, 
+          &quot;interacciones del agente&quot;, &quot;conversational events&quot;.
+granularity: flowbuilder_session_id, store_id, bot_id, day. example: if across all sessions users exchanged 45,000 messages or interactions 
+         with the agent, total_agent_interactions = 45,000.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="total_agent_interactions">total_agent_interactions</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of interactions exchanged between users and the Sales Agent. Unit: count of interactions. Synonyms: &quot;Agent interactions&quot;, &quot;Total interactions&quot;, 
+          &quot;Interacciones del agente&quot;, &quot;Conversational events&quot;.
+Granularity: flowbuilder_session_id, store_id, bot_id, day. Example: If across all sessions users exchanged 45,000 messages or interactions 
+         with the agent, total_agent_interactions = 45,000.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="avg_interactions_per_session_sales_agent" data-description="average number of interactions exchanged with the sales agent per session. calculates the mean count of interaction events (n_interactions) across all flowbuilder sessions where the sales agent participated, indicating how  conversational or interactive a typical session is. formula: total_agent_interactions / total_flowbuilder_sessions_sales_agent. unit: interactions per session. synonyms: &quot;average agent interactions&quot;, &quot;interactions per session&quot;, 
+          &quot;promedio de interacciones por sesión&quot;, 
+          &quot;intensity of interaction&quot;, &quot;nivel de interacción por sesión&quot;.
+granularity: flowbuilder_session_id, store_id, bot_id, day. example: if there were 45,000 total interactions and 10,000 sessions, 
+         avg_interactions_per_session_sales_agent = 4.5 interactions por sesión.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="avg_interactions_per_session_sales_agent">avg_interactions_per_session_sales_agent</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Average number of interactions exchanged with the Sales Agent per session. Calculates the mean count of interaction events (n_interactions) across all flowbuilder sessions where the Sales Agent participated, indicating how  conversational or interactive a typical session is. Formula: total_agent_interactions / total_flowbuilder_sessions_sales_agent. Unit: interactions per session. Synonyms: &quot;Average agent interactions&quot;, &quot;Interactions per session&quot;, 
+          &quot;Promedio de interacciones por sesión&quot;, 
+          &quot;Intensity of interaction&quot;, &quot;Nivel de interacción por sesión&quot;.
+Granularity: flowbuilder_session_id, store_id, bot_id, day. Example: If there were 45,000 total interactions and 10,000 sessions, 
+         avg_interactions_per_session_sales_agent = 4.5 interactions por sesión.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="sessions_with_image" data-description="total number of unique sessions in which the user sent at least one image message. business definition: counts distinct flowbuilder_session_id values where an image was included in the conversation, providing a measure of visual media engagement between the user and the sales agent. unit: count of unique sessions. synonyms: &quot;image sessions&quot;, &quot;sessions with images&quot;, 
+          &quot;sesiones con imagen&quot;, &quot;image message engagement&quot;.
+granularity: flowbuilder_session_id, day. notes: includes all sessions with at least one image, regardless of whether the
+       session included interaction with the agent. useful for analyzing customer
+       behavior and media usage within conversational flows.
+example: if 10,000 total sessions occurred and 1,500 included at least one image,
+         sessions_with_image = 1,500.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="sessions_with_image">sessions_with_image</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique sessions in which the user sent at least one image message. Business definition: Counts distinct flowbuilder_session_id values where an image was included in the conversation, providing a measure of visual media engagement between the user and the Sales Agent. Unit: count of unique sessions. Synonyms: &quot;Image sessions&quot;, &quot;Sessions with images&quot;, 
+          &quot;Sesiones con imagen&quot;, &quot;Image message engagement&quot;.
+Granularity: flowbuilder_session_id, day. Notes: Includes all sessions with at least one image, regardless of whether the
+       session included interaction with the agent. Useful for analyzing customer
+       behavior and media usage within conversational flows.
+Example: If 10,000 total sessions occurred and 1,500 included at least one image,
+         sessions_with_image = 1,500.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="sessions_with_audio" data-description="total number of unique sessions in which the user sent at least one audio message. counts distinct flowbuilder_session_id values where an audio note or voice message was sent during the conversation. unit: count of unique sessions. synonyms: &quot;audio sessions&quot;, &quot;sessions with audio&quot;, 
+          &quot;sesiones con audio&quot;, &quot;voice message engagement&quot;.
+granularity: flowbuilder_session_id, day. example: if 10,000 total sessions occurred and 800 included at least one audio message,
+         sessions_with_audio = 800.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="sessions_with_audio">sessions_with_audio</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique sessions in which the user sent at least one audio message. Counts distinct flowbuilder_session_id values where an audio note or voice message was sent during the conversation. Unit: count of unique sessions. Synonyms: &quot;Audio sessions&quot;, &quot;Sessions with audio&quot;, 
+          &quot;Sesiones con audio&quot;, &quot;Voice message engagement&quot;.
+Granularity: flowbuilder_session_id, day. Example: If 10,000 total sessions occurred and 800 included at least one audio message,
+         sessions_with_audio = 800.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="interacted_stores_with_orders" data-description="number of unique stores that both interacted with the sales agent and placed at least one order. unit: count of unique stores. synonyms: &quot;interacted stores with orders&quot;, &quot;engaged stores converting to orders&quot;,
+          &quot;tiendas con interacción y pedidos&quot;, &quot;conversion stores (interacted)&quot;.
+granularity: store_id, day. example: if 300 stores interacted with the agent and 180 of them placed an order,
+         interacted_stores_with_orders = 180.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="interacted_stores_with_orders">interacted_stores_with_orders</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Number of unique stores that both interacted with the Sales Agent and placed at least one order. Unit: count of unique stores. Synonyms: &quot;Interacted stores with orders&quot;, &quot;Engaged stores converting to orders&quot;,
+          &quot;Tiendas con interacción y pedidos&quot;, &quot;Conversion stores (interacted)&quot;.
+Granularity: store_id, day. Example: If 300 stores interacted with the agent and 180 of them placed an order,
+         interacted_stores_with_orders = 180.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__has_order_placed</span>
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+AND {{ Dimension(&#39;sales_agent_id__has_order_placed&#39;) }} = True
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="p1_order_count" data-description="total number of unique orders placed by stores classified in the oris p1 segment. counts distinct order_id values where the oris segment for the store is &#39;p1&#39;, representing priority or high-value stores within the oris framework. unit: count of unique orders. synonyms: &quot;p1 orders&quot;, &quot;oris p1 orders&quot;, &quot;pedidos p1&quot;, 
+          &quot;órdenes de tiendas p1&quot;, &quot;high-priority segment orders&quot;.
+granularity: order_id, store_id, bot_id, day. example: if p1 stores placed 350 unique orders during the period, 
+         p1_order_count = 350.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="p1_order_count">p1_order_count</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique orders placed by stores classified in the Oris P1 segment. Counts distinct order_id values where the Oris segment for the store is &#39;P1&#39;, representing priority or high-value stores within the Oris framework. Unit: count of unique orders. Synonyms: &quot;P1 orders&quot;, &quot;Oris P1 orders&quot;, &quot;Pedidos P1&quot;, 
+          &quot;Órdenes de tiendas P1&quot;, &quot;High-priority segment orders&quot;.
+Granularity: order_id, store_id, bot_id, day. Example: If P1 stores placed 350 unique orders during the period, 
+         p1_order_count = 350.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                            <span class="dimension-tag">sales_agent_id__oris</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+AND {{ Dimension(&#39;sales_agent_id__oris&#39;) }} = &#39;P1&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="r1_order_count" data-description="total number of unique orders placed by stores classified in the oris r1 segment. counts distinct order_id values where the store’s oris segment  is &#39;r1&#39;. unit: count of unique orders. synonyms: &quot;r1 orders&quot;, &quot;oris r1 orders&quot;, &quot;pedidos r1&quot;, 
+          &quot;órdenes de tiendas r1&quot;, &quot;retention segment orders&quot;.
+granularity: order_id, store_id, day. example: if r1 stores placed 220 unique orders during the period,
+         r1_order_count = 220.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="r1_order_count">r1_order_count</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique orders placed by stores classified in the Oris R1 segment. Counts distinct order_id values where the store’s Oris segment  is &#39;R1&#39;. Unit: count of unique orders. Synonyms: &quot;R1 orders&quot;, &quot;Oris R1 orders&quot;, &quot;Pedidos R1&quot;, 
+          &quot;Órdenes de tiendas R1&quot;, &quot;Retention segment orders&quot;.
+Granularity: order_id, store_id, day. Example: If R1 stores placed 220 unique orders during the period,
+         r1_order_count = 220.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                            <span class="dimension-tag">sales_agent_id__oris</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+AND {{ Dimension(&#39;sales_agent_id__oris&#39;) }} = &#39;R1&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="p1_sales_agent_store_count" data-description="total number of unique stores classified under oris segment p1. counts distinct store_id values where the oris classification is &#39;p1&#39;. unit: count of unique stores. synonyms: &quot;p1 stores&quot;, &quot;oris p1 stores&quot;,
+          &quot;tiendas p1&quot;, &quot;tiendas oris p1&quot;.
+granularity: store_id, bot_id, day. example: if 850 stores exist and 120 are tagged as p1, then
+         p1_sales_agent_store_count = 120.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="p1_sales_agent_store_count">p1_sales_agent_store_count</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique stores classified under Oris segment P1. Counts distinct store_id values where the Oris classification is &#39;P1&#39;. Unit: count of unique stores. Synonyms: &quot;P1 stores&quot;, &quot;Oris P1 stores&quot;,
+          &quot;Tiendas P1&quot;, &quot;Tiendas Oris P1&quot;.
+Granularity: store_id, bot_id, day. Example: If 850 stores exist and 120 are tagged as P1, then
+         p1_sales_agent_store_count = 120.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                            <span class="dimension-tag">sales_agent_id__oris</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+AND {{ Dimension(&#39;sales_agent_id__oris&#39;) }} = &#39;P1&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="r1_sales_agent_store_count" data-description="total number of unique stores classified under oris segment r1. counts distinct store_id values where the oris classification is &#39;r1&#39;. unit: count of unique stores. synonyms: &quot;r1 stores&quot;, &quot;oris r1 stores&quot;,
+          &quot;tiendas r1&quot;, &quot;tiendas oris r1&quot;.
+granularity: store_id, bot_id, day example: if 850 stores exist and 200 are tagged as r1, then
+         r1_sales_agent_store_count = 200.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="r1_sales_agent_store_count">r1_sales_agent_store_count</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique stores classified under Oris segment R1. Counts distinct store_id values where the Oris classification is &#39;R1&#39;. Unit: count of unique stores. Synonyms: &quot;R1 stores&quot;, &quot;Oris R1 stores&quot;,
+          &quot;Tiendas R1&quot;, &quot;Tiendas Oris R1&quot;.
+Granularity: store_id, bot_id, day Example: If 850 stores exist and 200 are tagged as R1, then
+         r1_sales_agent_store_count = 200.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                            <span class="dimension-tag">sales_agent_id__oris</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+AND {{ Dimension(&#39;sales_agent_id__oris&#39;) }} = &#39;R1&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="r1_fallback_sales_agent_store_count" data-description="total number of unique stores classified under oris segment &quot;r1 fallback&quot;. counts distinct store_id values where the oris classification is &#39;r1 fallback&#39;. unit: count of unique stores. synonyms: &quot;r1 fallback stores&quot;, &quot;oris r1 fallback stores&quot;,
+          &quot;tiendas r1 fallback&quot;, &quot;tiendas fallback r1&quot;.
+granularity: store_id, bot_id, day. example: if 850 stores exist and 50 are tagged as r1 fallback, then
+         r1_fallback_sales_agent_store_count = 50.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="r1_fallback_sales_agent_store_count">r1_fallback_sales_agent_store_count</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total number of unique stores classified under Oris segment &quot;R1 Fallback&quot;. Counts distinct store_id values where the Oris classification is &#39;R1 Fallback&#39;. Unit: count of unique stores. Synonyms: &quot;R1 Fallback stores&quot;, &quot;Oris R1 Fallback stores&quot;,
+          &quot;Tiendas R1 Fallback&quot;, &quot;Tiendas fallback R1&quot;.
+Granularity: store_id, bot_id, day. Example: If 850 stores exist and 50 are tagged as R1 Fallback, then
+         r1_fallback_sales_agent_store_count = 50.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                            <span class="dimension-tag">sales_agent_id__oris</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+AND {{ Dimension(&#39;sales_agent_id__oris&#39;) }} = &#39;R1 Fallback&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="audio_engagement_rate" data-description="percentage of flowbuilder sessions in which the user sent at least one audio. measures the level of audio media engagement from users interacting with the sales agent by quantifying how often audio messages are present in sessions. formula: sessions_with_audio / total_flowbuilder_sessions_sales_agent. unit: percentage (0–100%). synonyms: &quot;audio usage rate&quot;, &quot;audio message engagement&quot;, &quot;audio engagement&quot;. granularity: bot_id, store_id, flowbuilder_session_id, day. example: if there are 2,000 total sessions and 300 include at least one audio,
+         then the audio engagement rate is 15%.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="audio_engagement_rate">audio_engagement_rate</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Percentage of flowbuilder sessions in which the user sent at least one audio. Measures the level of audio media engagement from users interacting with the Sales Agent by quantifying how often audio messages are present in sessions. Formula: sessions_with_audio / total_flowbuilder_sessions_sales_agent. Unit: percentage (0–100%). Synonyms: &quot;Audio usage rate&quot;, &quot;Audio message engagement&quot;, &quot;Audio Engagement&quot;. Granularity: bot_id, store_id, flowbuilder_session_id, day. Example: If there are 2,000 total sessions and 300 include at least one audio,
+         then the audio engagement rate is 15%.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="image_engagement_rate" data-description="percentage of flowbuilder sessions in which the user sent at least one image. measures the level of visual media engagement from users interacting with the sales agent by quantifying how often image messages are present in sessions. formula: sessions_with_image / total_flowbuilder_sessions_sales_agent. unit: percentage (0–100%). synonyms: &quot;image usage rate&quot;, &quot;image message engagement&quot;, 
+          &quot;sessions rate with images&quot;, &quot;engagement con imágenes&quot;.
+granularity: bot_id, store_id, flowbuilder_session_id, day. example: if there are 2,000 total sessions and 300 include at least one image,
+         then the image engagement rate is 15%.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="image_engagement_rate">image_engagement_rate</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Percentage of flowbuilder sessions in which the user sent at least one image. Measures the level of visual media engagement from users interacting with the Sales Agent by quantifying how often image messages are present in sessions. Formula: sessions_with_image / total_flowbuilder_sessions_sales_agent. Unit: percentage (0–100%). Synonyms: &quot;Image usage rate&quot;, &quot;Image message engagement&quot;, 
+          &quot;Sessions rate with images&quot;, &quot;Engagement con imágenes&quot;.
+Granularity: bot_id, store_id, flowbuilder_session_id, day. Example: If there are 2,000 total sessions and 300 include at least one image,
+         then the image engagement rate is 15%.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="agent_usage_rate_store" data-description="average number of agent-initiated flowbuilder sessions per unique store. formula: total_flowbuilder_sessions_sales_agent / interacted_sales_agent_store_count. unit: sessions per store. synonyms: &quot;agent usage intensity&quot;, &quot;sessions per store&quot;, 
+          &quot;tasa de uso del agente por tienda&quot;, &quot;intensidad de uso del agente&quot;.
+granularity: store_id, bot_id, flowbuilder_session_id, day. example: if there are 1,000 agent flowbuilder sessions across 100 stores,
+         the agent usage rate by store is 10 sessions per store.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="agent_usage_rate_store">agent_usage_rate_store</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Average number of Agent-initiated flowbuilder sessions per unique store. Formula: total_flowbuilder_sessions_sales_agent / interacted_sales_agent_store_count. Unit: sessions per store. Synonyms: &quot;Agent usage intensity&quot;, &quot;Sessions per store&quot;, 
+          &quot;Tasa de uso del agente por tienda&quot;, &quot;Intensidad de uso del agente&quot;.
+Granularity: store_id, bot_id, flowbuilder_session_id, day. Example: If there are 1,000 Agent flowbuilder sessions across 100 stores,
+         the agent usage rate by store is 10 sessions per store.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="total_suggested_revenue_sales_agent" data-description="total revenue generated specifically from orders where the suggested order feature  was triggered and the sales agent actively interacted with the user. synonyms: &quot;suggested revenue&quot;, &quot;suggested gmv&quot;, &quot;revenue from suggested orders&quot;. granularity: store_id, bot_id, flowbuilder_session_id, order_id.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="total_suggested_revenue_sales_agent">total_suggested_revenue_sales_agent</div>
+                        <div class="metric-domain" title="sales_agent">sales_agent</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total revenue generated specifically from orders where the Suggested Order feature  was triggered and the Sales Agent actively interacted with the user. Synonyms: &quot;Suggested revenue&quot;, &quot;Suggested GMV&quot;, &quot;Revenue from suggested orders&quot;. Granularity: store_id, bot_id, flowbuilder_session_id, order_id.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">sales_agent_id__has_triggered_suggested_order</span>
+                            <span class="dimension-tag">sales_agent_id__interaction_agent</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;sales_agent_id__has_triggered_suggested_order&#39;) }} = True
+AND {{ Dimension(&#39;sales_agent_id__interaction_agent&#39;) }} = &#39;Interacted&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="suggested_order_adoption_value" data-description="proportion of total revenue generated from orders influenced by the suggested order feature. measures how much of the overall gmv was directly driven by suggested orders. formula: total_suggested_revenue_sales_agent / total_revenue_sales_agent. unit: percentage (0–100%). synonyms: &quot;suggested gmv share&quot;, &quot;suggested revenue contribution&quot;,
+          &quot;valor de adopción de sugerencias&quot;, &quot;adopción de órdenes sugeridas&quot;.
+granularity: store_id, bot_id, flowbuilder_session_id, order_id. example: if total revenue is 100,000 and suggested revenue is 20,000, 
+         adoption value = 20%.
+">
+                    <div class="metric-header">
+                        <div class="metric-name" title="suggested_order_adoption_value">suggested_order_adoption_value</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Proportion of total revenue generated from orders influenced by the Suggested Order feature. Measures how much of the overall GMV was directly driven by suggested orders. Formula: total_suggested_revenue_sales_agent / total_revenue_sales_agent. Unit: percentage (0–100%). Synonyms: &quot;Suggested GMV share&quot;, &quot;Suggested revenue contribution&quot;,
+          &quot;Valor de adopción de sugerencias&quot;, &quot;Adopción de órdenes sugeridas&quot;.
+Granularity: store_id, bot_id, flowbuilder_session_id, order_id. Example: If total revenue is 100,000 and suggested revenue is 20,000, 
+         adoption value = 20%.
+
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="omnichannel_revenue" data-description="total revenue omnichannel">
+                    <div class="metric-header">
+                        <div class="metric-name" title="omnichannel_revenue">omnichannel_revenue</div>
+                        <div class="metric-domain" title="omnichannel_orders">omnichannel_orders</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total Revenue Omnichannel
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="omnichannel_orders" data-description="total orders omnichannel">
+                    <div class="metric-header">
+                        <div class="metric-name" title="omnichannel_orders">omnichannel_orders</div>
+                        <div class="metric-domain" title="omnichannel_orders">omnichannel_orders</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total Orders Omnichannel
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="omnichannel_skus" data-description="distinct skus sold omnichannel">
+                    <div class="metric-header">
+                        <div class="metric-name" title="omnichannel_skus">omnichannel_skus</div>
+                        <div class="metric-domain" title="omnichannel_orders">omnichannel_orders</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Distinct SKUs Sold Omnichannel
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="omnichannel_customers" data-description="distinct buyers omnichannel">
+                    <div class="metric-header">
+                        <div class="metric-name" title="omnichannel_customers">omnichannel_customers</div>
+                        <div class="metric-domain" title="omnichannel_orders">omnichannel_orders</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Distinct Buyers Omnichannel
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="omnichannel_aov" data-description="average revenue per order (total revenue / total orders) omnichannel.">
+                    <div class="metric-header">
+                        <div class="metric-name" title="omnichannel_aov">omnichannel_aov</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Average revenue per order (Total Revenue / Total Orders) Omnichannel.
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="omnichannel_arpu" data-description="average revenue per distinct buyer (total revenue / distinct customers) omnichannel.">
+                    <div class="metric-header">
+                        <div class="metric-name" title="omnichannel_arpu">omnichannel_arpu</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Average revenue per distinct buyer (Total Revenue / Distinct Customers) Omnichannel.
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="omnichannel_skus_per_order" data-description="average number of skus per order (distinct skus / orders) omnichannel.">
+                    <div class="metric-header">
+                        <div class="metric-name" title="omnichannel_skus_per_order">omnichannel_skus_per_order</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Average number of SKUs per order (Distinct SKUs / Orders) Omnichannel.
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_users_generated_events" data-description="total users that triggered any event on flowbuilder">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_users_generated_events">count_users_generated_events</div>
+                        <div class="metric-domain" title="flow_builder_events">flow_builder_events</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total users that triggered any event on flowbuilder
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_stores_generated_events" data-description="total stores that generated any event in flow builder where the storeid property was set">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_stores_generated_events">count_stores_generated_events</div>
+                        <div class="metric-domain" title="flow_builder_events">flow_builder_events</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total stores that generated any event in flow builder where the storeId property was set
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="total_sessions_generated_events" data-description="total sessions in flow builder that generated any event">
+                    <div class="metric-header">
+                        <div class="metric-name" title="total_sessions_generated_events">total_sessions_generated_events</div>
+                        <div class="metric-domain" title="flow_builder_events">flow_builder_events</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total sessions in flow builder that generated any event
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_orders_commerce" data-description="total orders generated on commerce">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_orders_commerce">count_orders_commerce</div>
+                        <div class="metric-domain" title="commerce_orders">commerce_orders</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total Orders generated on commerce
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="total_revenue_commerce" data-description="total revenue (gmv) generated on commerce">
+                    <div class="metric-header">
+                        <div class="metric-name" title="total_revenue_commerce">total_revenue_commerce</div>
+                        <div class="metric-domain" title="commerce_orders">commerce_orders</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total Revenue (GMV) generated on commerce
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="distinct_stores_buying_commerce" data-description="distinct buyers (stores) on commerce">
+                    <div class="metric-header">
+                        <div class="metric-name" title="distinct_stores_buying_commerce">distinct_stores_buying_commerce</div>
+                        <div class="metric-domain" title="commerce_orders">commerce_orders</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Distinct Buyers (Stores) on commerce
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="aov" data-description="sum of order values (gmv) divided by count of distinct orders.">
+                    <div class="metric-header">
+                        <div class="metric-name" title="aov">aov</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Sum of order values (GMV) divided by count of distinct orders.
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="arpu" data-description="sum of order values (gmv) divided by distinct stores purchasing.">
+                    <div class="metric-header">
+                        <div class="metric-name" title="arpu">arpu</div>
+                        <div class="metric-domain" title="Unknown">Unknown</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Sum of order values (GMV) divided by distinct stores purchasing.
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="uses-metrics-badge">Usa otras métricas</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="count_accounts" data-description="count of distinct accounts">
+                    <div class="metric-header">
+                        <div class="metric-name" title="count_accounts">count_accounts</div>
+                        <div class="metric-domain" title="salesforce_movements">salesforce_movements</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Count of distinct accounts
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content empty">
+                            <span>Ninguna dimensión utilizada</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <span>Ningún filtro aplicado</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="active_count_accounts" data-description="count of distinct active accounts only">
+                    <div class="metric-header">
+                        <div class="metric-name" title="active_count_accounts">active_count_accounts</div>
+                        <div class="metric-domain" title="salesforce_movements">salesforce_movements</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Count of distinct active accounts only
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">opportunity_id__account_status</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;opportunity_id__account_status&#39;) }} = &#39;Active&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="total_current_arr_active" data-description="total current arr for active accounts (deduplicated by account using max arr per account)">
+                    <div class="metric-header">
+                        <div class="metric-name" title="total_current_arr_active">total_current_arr_active</div>
+                        <div class="metric-domain" title="salesforce_movements">salesforce_movements</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total Current ARR for active accounts (deduplicated by account using max ARR per account)
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">opportunity_id__account_status</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;opportunity_id__account_status&#39;) }} = &#39;Active&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="average_opportunity_amount_active" data-description="average opportunity amount">
+                    <div class="metric-header">
+                        <div class="metric-name" title="average_opportunity_amount_active">average_opportunity_amount_active</div>
+                        <div class="metric-domain" title="salesforce_movements">salesforce_movements</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Average opportunity amount
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">opportunity_id__account_status</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;opportunity_id__account_status&#39;) }} = &#39;Active&#39;
+</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metric-card" data-name="total_opportunity_amount_active" data-description="total opportunity amount&quot;">
+                    <div class="metric-header">
+                        <div class="metric-name" title="total_opportunity_amount_active">total_opportunity_amount_active</div>
+                        <div class="metric-domain" title="salesforce_movements">salesforce_movements</div>
+                    </div>
+                    
+                    <div class="metric-description">
+                        Total opportunity amount&quot;
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">📐 Dimensiones</div>
+                        <div class="section-content ">
+                            <span class="dimension-tag">opportunity_id__account_status</span>
+                        </div>
+                    </div>
+                    
+                    <div class="metric-section">
+                        <div class="section-title">🔍 Filtros</div>
+                        <div class="section-content empty">
+                            <div class="filter-item">{{ Dimension(&#39;opportunity_id__account_status&#39;) }} = &#39;Active&#39;</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="no-results hidden" id="noResults">
+                <h2>No se encontraron métricas</h2>
+                <p>Intenta con otros términos de búsqueda</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        const searchInput = document.getElementById('searchInput');
+        const metricsGrid = document.getElementById('metricsGrid');
+        const summaryTableBody = document.getElementById('summaryTableBody');
+        const noResults = document.getElementById('noResults');
+        const totalMetricsEl = document.getElementById('totalMetrics');
+        const totalSemanticModelsEl = document.getElementById('totalSemanticModels');
+        
+        const metricCards = Array.from(document.querySelectorAll('.metric-card'));
+        const summaryRows = Array.from(document.querySelectorAll('#summaryTableBody tr'));
+        const totalMetrics = metricCards.length;
+        const totalSemanticModels = 10;
+        
+        totalMetricsEl.textContent = totalMetrics;
+        totalSemanticModelsEl.textContent = totalSemanticModels;
+        
+        function switchTab(tabName) {
+            // Update tab buttons
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            // Update tab content
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            if (tabName === 'summary') {
+                document.getElementById('summaryTab').classList.add('active');
+            } else {
+                document.getElementById('detailTab').classList.add('active');
+            }
+            
+            // Reapply search filter
+            filterMetrics();
+        }
+        
+        function updateVisibleCount() {
+            const activeTab = document.querySelector('.tab-content.active');
+            let visible;
+            
+            if (activeTab.id === 'summaryTab') {
+                visible = document.querySelectorAll('#summaryTableBody tr:not(.hidden)').length;
+            } else {
+                visible = document.querySelectorAll('.metric-card:not(.hidden)').length;
+                
+                if (visible === 0) {
+                    metricsGrid.classList.add('hidden');
+                    noResults.classList.remove('hidden');
+                } else {
+                    metricsGrid.classList.remove('hidden');
+                    noResults.classList.add('hidden');
+                }
+            }
+        }
+        
+        function filterMetrics() {
+            const searchTerm = searchInput.value.toLowerCase().trim();
+            const activeTab = document.querySelector('.tab-content.active');
+            
+            if (activeTab.id === 'summaryTab') {
+                // Filter summary table
+                summaryRows.forEach(row => {
+                    const name = row.getAttribute('data-name');
+                    const description = row.getAttribute('data-description');
+                    
+                    if (searchTerm === '' || 
+                        name.includes(searchTerm) || 
+                        description.includes(searchTerm)) {
+                        row.classList.remove('hidden');
+                    } else {
+                        row.classList.add('hidden');
+                    }
+                });
+            } else {
+                // Filter detail cards
+                metricCards.forEach(card => {
+                    const name = card.getAttribute('data-name');
+                    const description = card.getAttribute('data-description');
+                    
+                    if (searchTerm === '' || 
+                        name.includes(searchTerm) || 
+                        description.includes(searchTerm)) {
+                        card.classList.remove('hidden');
+                    } else {
+                        card.classList.add('hidden');
+                    }
+                });
+            }
+            
+            updateVisibleCount();
+        }
+        
+        searchInput.addEventListener('input', filterMetrics);
+        updateVisibleCount();
+    </script>
+</body>
+</html>
